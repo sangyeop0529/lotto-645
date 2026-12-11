@@ -247,6 +247,21 @@
   .sheet-head h2 { margin: 0; font-size: 1.1rem; }
   .board-dock { display: none; }
 
+  /* 최근 당첨번호 카드 */
+  .latest-card {
+    display: block; color: inherit; text-decoration: none;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 10px 12px 12px;
+  }
+  .latest-card:hover { border-color: var(--muted); }
+  .latest-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--muted); white-space: nowrap; }
+  .latest-row strong { color: var(--text); font-size: .85rem; margin-right: 4px; }
+  .latest-balls { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .latest-balls .plus { font-weight: 800; color: var(--muted); padding: 0 1px; }
+  .latest-balls .chev { margin-left: auto; color: var(--muted); }
+  .stale-badge { font-weight: 700; color: var(--danger); border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; }
+  @media (min-width: 768px) { .latest-card { padding: 12px 20px 14px; } }
+
   /* ---------- 내 번호 화면 ---------- */
   .round-ctrl { display: flex; align-items: center; gap: 6px; }
   .round-ctrl .icon-btn { border: 1px solid var(--border); width: 44px; height: 44px; flex-basis: 44px; }
@@ -399,6 +414,14 @@
     <h2 id="gen-title" class="view-title" tabindex="-1">번호 생성</h2>
     <div class="gen-layout">
       <div class="stack">
+        <a href="#mine" id="latest-card" class="latest-card" hidden>
+          <div class="latest-row" aria-hidden="true">
+            <span><strong>최근 당첨번호</strong><span id="latest-meta"></span></span>
+            <span id="latest-next"></span>
+            <span id="latest-stale" class="stale-badge" hidden>업데이트 지연</span>
+          </div>
+          <div id="latest-balls" class="latest-balls" aria-hidden="true"></div>
+        </a>
         <div class="card" id="results-card">
           <div class="card-head">
             <h3>생성 결과</h3>
@@ -601,6 +624,11 @@
     boardMsg: $('#board-msg'),
     boardReset: $('#board-reset'),
     compareCard: $('#compare-card'),
+    latestCard: $('#latest-card'),
+    latestMeta: $('#latest-meta'),
+    latestNext: $('#latest-next'),
+    latestStale: $('#latest-stale'),
+    latestBalls: $('#latest-balls'),
     roundPrev: $('#round-prev'),
     roundNext: $('#round-next'),
     roundLatest: $('#round-latest'),
@@ -1228,6 +1256,7 @@
       els.roundInput.min = String(winning[winning.length - 1].round);
       els.roundInput.max = String(winning[0].round);
       els.compareCard.hidden = false;
+      renderLatestCard();
       setRound(winning[0].round);
       renderStats();
     } catch (err) {
@@ -1238,6 +1267,44 @@
       if (location.hash === '#stats') showView('generate', false);
       console.warn('winning.json을 불러오지 못해 당첨번호 비교와 통계를 숨깁니다.', err);
     }
+  }
+
+  // 생성 화면 상단: 최근 당첨번호 + 다음 추첨일(최근 추첨일 + 7일) + 갱신 지연 표시
+  const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const mmdd = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+
+  function renderLatestCard() {
+    const d = winning[0];
+    const [y, m, day] = d.date.split('-').map(Number);
+    const drawDate = new Date(y, m - 1, day);
+    if (isNaN(drawDate)) return;
+    const nextDate = new Date(y, m - 1, day + 7);
+    const today = new Date();
+    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const ageDays = Math.round((todayMidnight - drawDate) / 86400000);
+    const stale = ageDays > 8; // 추첨(토) 다음 주 일요일까지는 정상, 그 이후에도 그대로면 지연
+
+    els.latestMeta.textContent = `${d.round}회 · ${mmdd(drawDate)}`;
+    const nextText = `${mmdd(nextDate)}(${WEEKDAYS[nextDate.getDay()]})`;
+    els.latestNext.textContent = `다음 ${d.round + 1}회 · ${nextText}`;
+    els.latestNext.hidden = stale;
+    els.latestStale.hidden = !stale;
+
+    els.latestBalls.replaceChildren();
+    d.numbers.forEach((n) => els.latestBalls.appendChild(createBall(n, { size: 'sm' })));
+    const plus = document.createElement('span');
+    plus.className = 'plus';
+    plus.textContent = '+';
+    const chev = document.createElement('span');
+    chev.className = 'chev';
+    chev.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    els.latestBalls.append(plus, createBall(d.bonus, { size: 'sm' }), chev);
+
+    els.latestCard.setAttribute('aria-label',
+      `최근 당첨번호 ${d.round}회, ${d.date} 추첨: ${formatNums(d.numbers)}, 보너스 ${d.bonus}. ` +
+      (stale ? '당첨번호 업데이트가 지연되고 있습니다. ' : `다음 추첨은 ${d.round + 1}회 ${nextText}. `) +
+      '눌러서 내 번호와 비교');
+    els.latestCard.hidden = false;
   }
 
   function setRound(r) {
@@ -1477,6 +1544,7 @@
 
     els.roundPrev.addEventListener('click', () => selectedDraw && setRound(selectedDraw.round - 1));
     els.roundNext.addEventListener('click', () => selectedDraw && setRound(selectedDraw.round + 1));
+    els.latestCard.addEventListener('click', () => { if (winning.length) setRound(winning[0].round); });
     els.roundLatest.addEventListener('click', () => winning.length && setRound(winning[0].round));
     els.roundInput.addEventListener('change', () => {
       const r = parseInt(els.roundInput.value, 10);
