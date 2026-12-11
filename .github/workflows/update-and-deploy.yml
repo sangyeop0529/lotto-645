@@ -1,6 +1,7 @@
 # 당첨번호 자동 갱신 + GitHub Pages 배포
 # - main에 push할 때: 그대로 배포
 # - 매주 일·월 오전 9시 7분(KST), 수동 실행 시: 당첨번호 갱신 → 바뀌었으면 커밋 → 배포
+# 공식 권장 구조대로 "빌드(업로드)" 작업과 "배포" 작업을 나눔
 name: 당첨번호 갱신 및 배포
 
 on:
@@ -10,21 +11,15 @@ on:
     - cron: "7 0 * * 0,1"   # UTC 00:07 = KST 09:07 (일·월). 월요일은 일요일 실패 대비 재시도
   workflow_dispatch:
 
-permissions:
-  contents: write   # winning.json 커밋
-  pages: write      # Pages 배포
-  id-token: write
-
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  update-and-deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write   # winning.json 커밋
     steps:
       - uses: actions/checkout@v4
 
@@ -46,8 +41,22 @@ jobs:
           fi
 
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: 사이트 파일 업로드
+        uses: actions/upload-pages-artifact@v3
         with:
           path: .
-      - id: deployment
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: GitHub Pages 배포
+        id: deployment
         uses: actions/deploy-pages@v4
