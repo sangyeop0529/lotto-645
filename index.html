@@ -279,13 +279,42 @@
   .stats-disclaimer { margin: 0; font-size: .85rem; color: var(--muted); }
   .stats-disclaimer strong { color: var(--text); }
   .stat-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .stat-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--surface-2); border-radius: 12px; font-size: .875rem; }
+  .stat-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 10px;
+    background: var(--surface-2); border: 1px solid transparent; border-radius: 12px; font-size: .875rem;
+    cursor: pointer; text-align: left; touch-action: manipulation;
+  }
+  .stat-item:hover { border-color: var(--border); }
+  .stat-item.is-fixed { background: var(--primary-soft); border-color: var(--primary); }
+  .stat-item.is-excluded .ball { opacity: .4; }
+  .fixed-tag { font-size: .7rem; font-weight: 800; color: var(--on-primary); background: var(--primary); padding: 1px 6px; border-radius: 6px; }
   .stat-list .rank { width: 14px; font-weight: 800; color: var(--muted); font-size: .8rem; }
   .stat-list .val { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
-  .stats-actions { margin-top: 12px; }
-  .stats-actions .btn { width: 100%; }
   .bars { list-style: none; margin: 0; padding: 0; }
-  .bars li { display: flex; align-items: center; gap: 8px; padding: 3px 0; break-inside: avoid; }
+  .bars li { break-inside: avoid; }
+  .bar-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px;
+    border: 0; border-radius: 8px; background: transparent; cursor: pointer; touch-action: manipulation;
+  }
+  .bar-btn:hover { background: var(--surface-2); }
+  .bar-btn.is-fixed { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+  .bar-btn.is-excluded .ball { opacity: .4; }
+
+  /* 확인 창 */
+  .modal {
+    width: min(340px, calc(100% - 32px)); border: 0; border-radius: 20px; padding: 24px 20px 16px;
+    background: var(--surface); color: var(--text); text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25);
+  }
+  .modal::backdrop { background: rgba(0,0,0,.45); }
+  .modal[open] { animation: modal-in .18s ease-out; }
+  @keyframes modal-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal-ball { display: flex; justify-content: center; margin-bottom: 12px; }
+  .modal-ball .ball { --size: 52px; }
+  .modal-title { margin: 0 0 6px; font-size: 1.1rem; }
+  .modal-desc { margin: 0; color: var(--muted); font-size: .9rem; white-space: pre-line; }
+  .modal-note { margin: 12px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: .78rem; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal-actions .btn { flex: 1; }
   .bar-track { flex: 1; height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
   .bar-fill { height: 100%; border-radius: 5px; }
   .bar-fill.ball--y { background: var(--ball-y); } .bar-fill.ball--b { background: var(--ball-b); }
@@ -330,7 +359,6 @@
     .mine-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
     .mine-layout > .card:first-child { position: sticky; top: 80px; }
     .stat-list { grid-template-columns: repeat(3, 1fr); }
-    .stats-actions .btn { width: auto; }
     .bars { columns: 2; column-gap: 32px; }
   }
   @media (min-width: 1024px) {
@@ -471,13 +499,12 @@
           <input type="radio" name="stat" id="st-gap" value="gap"><label for="st-gap">오래 안 나온</label>
         </div>
         <ol id="stat-list" class="stat-list" aria-live="polite"></ol>
-        <div class="stats-actions">
-          <button type="button" id="fill-top-btn" class="btn" aria-label="가장 많이 나온 번호 5개를 고정수로 설정하고 번호 생성 화면으로 이동">많이 나온 번호 5개로 고정수 채우기</button>
-        </div>
+        <p class="hint" style="margin-top:10px">번호를 누르면 고정수에 넣거나 뺄 수 있어요.</p>
       </div>
 
       <div class="card">
         <div class="card-head"><h3>번호별 출현 횟수</h3></div>
+        <p class="hint" style="margin:-6px 0 10px">번호를 누르면 고정수에 넣거나 뺄 수 있어요.</p>
         <ol id="bars" class="bars" aria-label="1번부터 45번까지 출현 횟수"></ol>
       </div>
     </div>
@@ -516,6 +543,18 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 통계 번호 → 고정수 확인 창 -->
+<dialog id="pick-dialog" class="modal" aria-labelledby="pick-title" aria-describedby="pick-desc">
+  <div id="pick-ball" class="modal-ball" aria-hidden="true"></div>
+  <h2 id="pick-title" class="modal-title"></h2>
+  <p id="pick-desc" class="modal-desc"></p>
+  <p class="modal-note">과거 통계는 다음 추첨 결과와 관련이 없어요. 재미로만 참고하세요.</p>
+  <div class="modal-actions">
+    <button type="button" id="pick-cancel" class="btn">취소</button>
+    <button type="button" id="pick-ok" class="btn btn-primary"></button>
+  </div>
+</dialog>
 
 <script>
 (() => {
@@ -578,8 +617,13 @@
     statsRange: $('#stats-range'),
     statTabs: $('#stat-tabs'),
     statList: $('#stat-list'),
+    pickDialog: $('#pick-dialog'),
+    pickBall: $('#pick-ball'),
+    pickTitle: $('#pick-title'),
+    pickDesc: $('#pick-desc'),
+    pickOk: $('#pick-ok'),
+    pickCancel: $('#pick-cancel'),
     bars: $('#bars'),
-    fillTopBtn: $('#fill-top-btn'),
     toast: $('#toast'),
   };
 
@@ -672,6 +716,13 @@
   }
 
   const formatNums = (nums) => nums.join(', ');
+
+  // dialog 바깥(배경)을 눌렀을 때만 true. dialog 안쪽 여백을 누른 경우는 제외
+  function isBackdropClick(e, dlg) {
+    if (e.target !== dlg) return false;
+    const r = dlg.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  }
 
   function isValidNumbers(nums) {
     return Array.isArray(nums) && nums.length === PICK &&
@@ -932,7 +983,21 @@
     toast('고정수와 제외수를 모두 해제했어요');
   }
 
+  // 통계 화면의 번호 버튼에 고정/제외 상태 표시
+  function syncStatMarks() {
+    document.querySelectorAll('[data-pick]').forEach((btn) => {
+      const s = boardState[Number(btn.dataset.pick)];
+      btn.classList.toggle('is-fixed', s === STATE.FIXED);
+      btn.classList.toggle('is-excluded', s === STATE.EXCLUDED);
+      const tag = btn.querySelector('.fixed-tag');
+      if (tag) tag.hidden = s !== STATE.FIXED;
+      const stateText = s === STATE.FIXED ? ', 고정수로 설정됨' : s === STATE.EXCLUDED ? ', 제외수로 설정됨' : '';
+      btn.setAttribute('aria-label', `${btn.dataset.label}${stateText}. 눌러서 고정수 설정`);
+    });
+  }
+
   function renderFilterSummary() {
+    syncStatMarks();
     const fixed = [];
     const excluded = [];
     for (let i = 1; i <= MAX_NUM; i++) {
@@ -1248,6 +1313,11 @@
     els.statList.replaceChildren();
     rows.forEach((r, i) => {
       const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'stat-item';
+      btn.dataset.pick = String(r.n);
+      btn.dataset.label = `${i + 1}위 ${r.n}번, ${srPrefix} ${valueText(r)}`;
       const rank = document.createElement('span');
       rank.className = 'rank';
       rank.textContent = String(i + 1);
@@ -1256,12 +1326,16 @@
       val.className = 'val';
       val.setAttribute('aria-hidden', 'true');
       val.textContent = valueText(r);
-      const sr = document.createElement('span');
-      sr.className = 'sr-only';
-      sr.textContent = `${i + 1}위 ${r.n}번, ${srPrefix} ${valueText(r)}`;
-      li.append(rank, createBall(r.n, { size: 'sm' }), val, sr);
+      const tag = document.createElement('span');
+      tag.className = 'fixed-tag';
+      tag.textContent = '고정';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.hidden = true;
+      btn.append(rank, createBall(r.n, { size: 'sm' }), tag, val);
+      li.appendChild(btn);
       els.statList.appendChild(li);
     });
+    syncStatMarks();
   }
 
   function renderStats() {
@@ -1275,7 +1349,12 @@
     const frag = document.createDocumentFragment();
     statsData.rows.forEach((r) => {
       const li = document.createElement('li');
-      li.title = `${r.n}번: ${r.count}회`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bar-btn';
+      btn.title = `${r.n}번: ${r.count}회`;
+      btn.dataset.pick = String(r.n);
+      btn.dataset.label = `${r.n}번 ${r.count}회`;
       const track = document.createElement('span');
       track.className = 'bar-track';
       track.setAttribute('aria-hidden', 'true');
@@ -1288,30 +1367,74 @@
       val.className = 'bar-val';
       val.setAttribute('aria-hidden', 'true');
       val.textContent = `${r.count}회`;
-      const sr = document.createElement('span');
-      sr.className = 'sr-only';
-      sr.textContent = `${r.n}번 ${r.count}회`;
-      li.append(createBall(r.n, { size: 'xs' }), track, val, sr);
+      btn.append(createBall(r.n, { size: 'xs' }), track, val);
+      li.appendChild(btn);
       frag.appendChild(li);
     });
     els.bars.replaceChildren(frag);
+    syncStatMarks();
     els.statsLoading.hidden = true;
     els.statsContent.hidden = false;
   }
 
-  // 기존 고정수는 해제하고, TOP 5를 고정수로 설정 (제외수였던 번호도 고정으로 바뀜)
-  function fillFixedFromTop() {
-    if (isDrawing || !statsData) return;
-    const topFive = statsData.top.slice(0, MAX_FIXED).map((r) => r.n);
-    for (let n = 1; n <= MAX_NUM; n++) {
-      if (boardState[n] === STATE.FIXED) boardState[n] = STATE.NONE;
+  /* ---------- 통계 번호 → 고정수 확인 창 ---------- */
+  let pickAction = null;
+  let pickTrigger = null;
+  let pickRestoreFocus = true;
+
+  function openPick(n, trigger) {
+    if (isDrawing) { toast('추첨이 끝난 뒤 다시 시도해 주세요'); return; }
+    const s = boardState[n];
+    const k = countByState(STATE.FIXED);
+    let title, desc, okText;
+    if (s === STATE.FIXED) {
+      title = `${n}번은 이미 고정수예요`;
+      desc = '고정을 해제할까요?';
+      okText = '고정 해제';
+      pickAction = () => { boardState[n] = STATE.NONE; return `${n}번 고정을 해제했어요 (고정 ${k - 1}/${MAX_FIXED})`; };
+    } else if (k >= MAX_FIXED) {
+      title = '고정수가 가득 찼어요';
+      desc = `고정수는 최대 ${MAX_FIXED}개예요. 기존 고정수를 해제한 뒤 다시 넣어 주세요.`;
+      okText = '고정수 편집하기';
+      pickAction = () => {
+        pickRestoreFocus = false;
+        if (location.hash !== '#generate') location.hash = '#generate';
+        if (!desktopMq.matches) setTimeout(openSheet, 120);
+        return '';
+      };
+    } else {
+      title = `${n}번을 고정수에 넣을까요?`;
+      desc = (s === STATE.EXCLUDED ? '지금은 제외수예요. 넣으면 제외수에서 빠집니다.\n' : '') +
+        `넣은 번호는 생성할 때 반드시 포함돼요.\n현재 고정 ${k}/${MAX_FIXED}`;
+      okText = '고정수에 넣기';
+      pickAction = () => { boardState[n] = STATE.FIXED; return `${n}번을 고정수에 넣었어요 (고정 ${k + 1}/${MAX_FIXED})`; };
     }
-    topFive.forEach((n) => { boardState[n] = STATE.FIXED; });
+    els.pickBall.replaceChildren(createBall(n));
+    els.pickTitle.textContent = title;
+    els.pickDesc.textContent = desc;
+    els.pickOk.textContent = okText;
+    pickTrigger = trigger;
+    pickRestoreFocus = true;
+    if (typeof els.pickDialog.showModal === 'function') els.pickDialog.showModal();
+    else els.pickDialog.setAttribute('open', '');
+    els.pickOk.focus();
+  }
+
+  function closePick() {
+    if (!els.pickDialog.open) return;
+    if (typeof els.pickDialog.close === 'function') els.pickDialog.close();
+    else { els.pickDialog.removeAttribute('open'); els.pickDialog.dispatchEvent(new Event('close')); }
+  }
+
+  function confirmPick() {
+    const action = pickAction;
+    pickAction = null;
+    const msg = action ? action() : '';
+    closePick();
     updateAllBoardButtons();
     renderFilterSummary();
     validate();
-    location.hash = '#generate';
-    toast(`고정수를 ${formatNums([...topFive].sort((a, b) => a - b))}번으로 설정했어요`);
+    if (msg) toast(msg);
   }
 
   /* ---------- 초기화 ---------- */
@@ -1344,7 +1467,7 @@
     els.openSheet.addEventListener('click', openSheet);
     els.sheetClose.addEventListener('click', closeSheet);
     els.sheetDone.addEventListener('click', closeSheet);
-    els.sheet.addEventListener('click', (e) => { if (e.target === els.sheet) closeSheet(); });
+    els.sheet.addEventListener('click', (e) => { if (isBackdropClick(e, els.sheet)) closeSheet(); });
     els.sheet.addEventListener('close', () => { if (!desktopMq.matches) els.openSheet.focus(); });
     els.modeSeg.addEventListener('change', (e) => setMode(e.target.value));
     els.boardReset.addEventListener('click', resetBoard);
@@ -1363,7 +1486,17 @@
     els.roundInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') els.roundInput.blur(); });
 
     els.statTabs.addEventListener('change', (e) => renderStatList(e.target.value));
-    els.fillTopBtn.addEventListener('click', fillFixedFromTop);
+    els.statsContent.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick]');
+      if (btn) openPick(Number(btn.dataset.pick), btn);
+    });
+    els.pickOk.addEventListener('click', confirmPick);
+    els.pickCancel.addEventListener('click', closePick);
+    els.pickDialog.addEventListener('click', (e) => { if (isBackdropClick(e, els.pickDialog)) closePick(); });
+    els.pickDialog.addEventListener('close', () => {
+      pickAction = null;
+      if (pickRestoreFocus && pickTrigger && pickTrigger.isConnected) pickTrigger.focus();
+    });
 
     loadWinning();
   }
