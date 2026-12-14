@@ -262,6 +262,10 @@
   .stale-badge { font-weight: 700; color: var(--danger); border: 1px solid currentColor; border-radius: 6px; padding: 0 6px; }
   @media (min-width: 768px) { .latest-card { padding: 12px 20px 14px; } }
 
+  .latest-summary { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: .8rem; color: var(--muted); }
+  .latest-summary strong { color: var(--text); }
+  .latest-summary .win { color: var(--success); font-weight: 800; }
+
   /* ---------- 내 번호 화면 ---------- */
   .round-ctrl { display: flex; align-items: center; gap: 6px; }
   .round-ctrl .icon-btn { border: 1px solid var(--border); width: 44px; height: 44px; flex-basis: 44px; }
@@ -280,6 +284,15 @@
   .notice { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: .85rem; color: var(--muted); }
   .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .h-item { border: 1px solid var(--border); border-radius: 14px; padding: 8px 4px 10px 12px; }
+  .h-item.purchased { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
+  .h-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .h-round { font-size: .75rem; font-weight: 700; color: var(--muted); }
+  .tag-mini { font-size: .7rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
+  .tag-mini.bought { background: var(--primary); color: var(--on-primary); }
+  .icon-btn.buy[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); }
+  .history-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .history-tools .seg { flex: 1; }
+  .history-tools .btn { flex: 0 0 auto; min-height: 48px; }
   .h-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .h-date { font-size: .8rem; color: var(--muted); }
   .h-actions { display: flex; }
@@ -330,6 +343,16 @@
   .modal-note { margin: 12px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: .78rem; }
   .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
   .modal-actions .btn { flex: 1; }
+  .modal { max-height: calc(100dvh - 32px); overflow-y: auto; }
+  .modal.wide { width: min(380px, calc(100% - 24px)); text-align: left; }
+  .modal.wide .modal-title { text-align: left; }
+  .manual-round { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; }
+  .manual-round .round-input { flex: 0 0 132px; }
+  .manual-board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .manual-board .num { min-height: 38px; }
+  .manual-board .num[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 800; }
+  .manual-meta { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 0; font-size: .85rem; color: var(--muted); }
+  .manual-msg { min-height: 1.3em; margin: 4px 0 0; color: var(--danger); font-size: .85rem; font-weight: 600; }
   .bar-track { flex: 1; height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
   .bar-fill { height: 100%; border-radius: 5px; }
   .bar-fill.ball--y { background: var(--ball-y); } .bar-fill.ball--b { background: var(--ball-b); }
@@ -421,6 +444,7 @@
             <span id="latest-stale" class="stale-badge" hidden>업데이트 지연</span>
           </div>
           <div id="latest-balls" class="latest-balls" aria-hidden="true"></div>
+          <p id="latest-summary" class="latest-summary" aria-hidden="true" hidden></p>
         </a>
         <div class="card" id="results-card">
           <div class="card-head">
@@ -493,12 +517,19 @@
 
       <div class="card">
         <div class="card-head">
-          <h3>생성 기록<span id="history-count" class="count-badge">0</span></h3>
-          <button type="button" id="history-clear" class="btn btn-sm btn-ghost btn-danger" aria-label="생성 기록 전체 삭제">전체 삭제</button>
+          <h3>내 기록<span id="history-count" class="count-badge">0</span></h3>
+          <button type="button" id="history-clear" class="btn btn-sm btn-ghost btn-danger" aria-label="내 기록 전체 삭제">전체 삭제</button>
+        </div>
+        <div class="history-tools">
+          <div class="seg" id="history-filter" role="radiogroup" aria-label="기록 보기">
+            <input type="radio" name="hfilter" id="hf-all" value="all" checked><label for="hf-all" id="hf-all-label">전체</label>
+            <input type="radio" name="hfilter" id="hf-bought" value="bought"><label for="hf-bought" id="hf-bought-label">산 번호</label>
+          </div>
+          <button type="button" id="manual-open" class="btn btn-sm" aria-haspopup="dialog" aria-label="산 번호 직접 등록">+ 직접 등록</button>
         </div>
         <p id="storage-notice" class="notice" hidden>이 브라우저에서는 기록을 저장할 수 없어, 새로고침하면 기록이 사라집니다.</p>
-        <ul id="history" class="history" aria-label="생성 기록 목록"></ul>
-        <p class="hint" style="margin-top:10px">최근 50개까지 이 기기의 브라우저에만 저장됩니다.</p>
+        <ul id="history" class="history" aria-label="내 기록 목록"></ul>
+        <p class="hint" style="margin-top:10px">실제로 산 번호는 티켓 버튼으로 표시하거나 직접 등록하세요. 생성 기록은 최근 50개, 산 번호는 최근 100개까지 이 기기의 브라우저에만 저장됩니다.</p>
       </div>
     </div>
   </section>
@@ -567,6 +598,27 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<!-- 산 번호 직접 등록 -->
+<dialog id="manual-dialog" class="modal wide" aria-labelledby="manual-title" aria-describedby="manual-desc">
+  <h2 id="manual-title" class="modal-title">산 번호 직접 등록</h2>
+  <p id="manual-desc" class="modal-desc">판매점이나 동행복권에서 산 번호 6개를 골라 주세요.</p>
+  <div class="manual-round">
+    <label for="manual-round" style="font-weight:700">회차</label>
+    <span class="round-input"><input id="manual-round" type="number" inputmode="numeric" enterkeyhint="done" min="1" aria-describedby="manual-round-date"><span aria-hidden="true">회</span></span>
+    <span id="manual-round-date" class="hint"></span>
+  </div>
+  <div id="manual-board" class="manual-board" role="group" aria-label="번호 6개 선택"></div>
+  <div class="manual-meta">
+    <span id="manual-count">0/6 선택</span>
+    <button type="button" id="manual-reset" class="btn btn-sm btn-ghost" aria-label="선택한 번호 모두 해제">다시 선택</button>
+  </div>
+  <p id="manual-msg" class="manual-msg" role="status"></p>
+  <div class="modal-actions">
+    <button type="button" id="manual-cancel" class="btn">취소</button>
+    <button type="button" id="manual-save" class="btn btn-primary" disabled>등록</button>
+  </div>
+</dialog>
+
 <!-- 통계 번호 → 고정수 확인 창 -->
 <dialog id="pick-dialog" class="modal" aria-labelledby="pick-title" aria-describedby="pick-desc">
   <div id="pick-ball" class="modal-ball" aria-hidden="true"></div>
@@ -587,7 +639,8 @@
   const PICK = 6;
   const MAX_FIXED = 5;
   const MAX_GAMES = 5;
-  const MAX_HISTORY = 50;
+  const MAX_HISTORY = 50;   // 생성 기록(산 번호 표시 안 한 것)
+  const MAX_BOUGHT = 100;   // 산 번호(표시 + 직접 등록)
   const BALL_DELAY = 400;
   const STATS_SHOW = 6;
   const STORAGE_KEY = 'lotto645:history:v1';
@@ -629,6 +682,20 @@
     latestNext: $('#latest-next'),
     latestStale: $('#latest-stale'),
     latestBalls: $('#latest-balls'),
+    latestSummary: $('#latest-summary'),
+    historyFilter: $('#history-filter'),
+    hfAllLabel: $('#hf-all-label'),
+    hfBoughtLabel: $('#hf-bought-label'),
+    manualOpen: $('#manual-open'),
+    manualDialog: $('#manual-dialog'),
+    manualRound: $('#manual-round'),
+    manualRoundDate: $('#manual-round-date'),
+    manualBoard: $('#manual-board'),
+    manualCount: $('#manual-count'),
+    manualReset: $('#manual-reset'),
+    manualMsg: $('#manual-msg'),
+    manualCancel: $('#manual-cancel'),
+    manualSave: $('#manual-save'),
     roundPrev: $('#round-prev'),
     roundNext: $('#round-next'),
     roundLatest: $('#round-latest'),
@@ -679,6 +746,7 @@
   });
 
   const ICON_COPY = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>';
+  const ICON_BUY = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M9 12l2 2 4-4"/></svg>';
   const ICON_TRASH = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
   /* ---------- 유틸 ---------- */
@@ -929,7 +997,7 @@
 
     const now = new Date().toISOString();
     const entries = games.map((nums) => ({ id: makeId(), createdAt: now, numbers: nums }));
-    history = entries.reverse().concat(history).slice(0, MAX_HISTORY);
+    history = trimHistory(entries.reverse().concat(history));
     saveHistory();
     renderHistory();
     toast(`${count}게임을 내 번호에 저장했어요`);
@@ -1078,13 +1146,24 @@
   }
 
   /* ---------- 기록 (localStorage) ---------- */
+  const isBought = (h) => h.purchased === true || h.source === 'manual';
+
+  // 산 번호는 최근 100개, 나머지 생성 기록은 최근 50개까지 보관 (최신순)
+  function trimHistory(list) {
+    const bought = [];
+    const others = [];
+    list.forEach((h) => (isBought(h) ? bought : others).push(h));
+    return bought.slice(0, MAX_BOUGHT).concat(others.slice(0, MAX_HISTORY))
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  }
+
   function loadHistory() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const data = raw ? JSON.parse(raw) : [];
       history = Array.isArray(data)
-        ? data.filter((h) => h && typeof h.id === 'string' && typeof h.createdAt === 'string' && isValidNumbers(h.numbers))
-              .slice(0, MAX_HISTORY)
+        ? trimHistory(data.filter((h) => h && typeof h.id === 'string' && typeof h.createdAt === 'string' &&
+            isValidNumbers(h.numbers) && (h.round === undefined || (Number.isInteger(h.round) && h.round > 0))))
         : [];
     } catch (err) {
       history = [];
@@ -1117,45 +1196,122 @@
 
   const rankText = (r) => (r.rank ? `${r.rank}등` : '낙첨');
 
+  // 회차 r의 판매 마감 시각(추첨일 토요일 20:00, 기기 시간대 기준). 데이터에 없는 회차는 최신 회차에서 주 단위로 계산
+  function salesCutoff(r) {
+    const known = byRound.get(r);
+    const base = known || winning[0];
+    const [y, m, d] = base.date.split('-').map(Number);
+    return new Date(y, m - 1, d + (known ? 0 : 7 * (r - base.round)), 20, 0, 0);
+  }
+
+  // 시각 t에 만든 번호가 해당하는 회차 = 판매 마감이 t 이후인 첫 회차
+  function roundForTime(t) {
+    const time = new Date(t).getTime();
+    if (!winning.length || isNaN(time)) return null;
+    let r = winning[0].round;
+    if (time < salesCutoff(r).getTime()) {
+      while (r > 1 && time < salesCutoff(r - 1).getTime()) r--;
+    } else {
+      while (time >= salesCutoff(r).getTime()) r++;
+    }
+    return r;
+  }
+
+  const targetRound = (h) => (Number.isInteger(h.round) ? h.round : roundForTime(h.createdAt));
+  const historyFilterValue = () => {
+    const c = els.historyFilter.querySelector('input:checked');
+    return c ? c.value : 'all';
+  };
+  const visibleHistory = () => (historyFilterValue() === 'bought' ? history.filter(isBought) : history);
+
+  function setHistoryFilter(v) {
+    const input = els.historyFilter.querySelector(`input[value="${v}"]`);
+    if (input) input.checked = true;
+    renderHistory();
+  }
+
+  function shortDate(d) {
+    return `${mmdd(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
   function renderHistory() {
+    const boughtCount = history.filter(isBought).length;
     els.history.replaceChildren();
     els.historyCount.textContent = String(history.length);
     els.historyClear.hidden = history.length === 0;
+    els.hfAllLabel.textContent = `전체 ${history.length}`;
+    els.hfBoughtLabel.textContent = `산 번호 ${boughtCount}`;
 
-    if (!history.length) {
+    const list = visibleHistory();
+    if (!list.length) {
       const li = document.createElement('li');
       li.className = 'empty-box';
       const p = document.createElement('p');
-      p.textContent = '아직 생성한 번호가 없습니다.';
-      const a = document.createElement('a');
-      a.href = '#generate';
-      a.className = 'btn btn-primary';
-      a.style.textDecoration = 'none';
-      a.textContent = '번호 만들러 가기';
-      li.append(p, a);
+      if (!history.length) {
+        p.textContent = '아직 생성한 번호가 없습니다.';
+        const a = document.createElement('a');
+        a.href = '#generate';
+        a.className = 'btn btn-primary';
+        a.style.textDecoration = 'none';
+        a.textContent = '번호 만들러 가기';
+        li.append(p, a);
+      } else {
+        p.textContent = '아직 산 번호가 없어요. 기록의 티켓 버튼을 누르거나 직접 등록해 보세요.';
+        li.append(p);
+      }
       els.history.appendChild(li);
       renderCompareSummary();
+      renderLatestSummary();
       return;
     }
 
     const frag = document.createDocumentFragment();
-    history.forEach((h) => {
+    list.forEach((h) => {
       const d = new Date(h.createdAt);
-      const dateText = isNaN(d) ? '' : dateFmt.format(d);
+      const dateText = isNaN(d) ? '' : shortDate(d);
       const nums = formatNums(h.numbers);
-      const result = selectedDraw ? getRank(h.numbers, selectedDraw) : null;
+      const bought = isBought(h);
+      const manual = h.source === 'manual';
+      const tr = targetRound(h);
+      const boughtView = historyFilterValue() === 'bought';
+      const compareThis = selectedDraw && (!boughtView || tr === selectedDraw.round);
+      const result = compareThis ? getRank(h.numbers, selectedDraw) : null;
+      const waiting = boughtView && tr && winning.length && tr > winning[0].round;
 
       const li = document.createElement('li');
-      li.className = 'h-item';
+      li.className = 'h-item' + (bought ? ' purchased' : '');
 
       const top = document.createElement('div');
       top.className = 'h-top';
+      const meta = document.createElement('div');
+      meta.className = 'h-meta';
       const time = document.createElement('time');
       time.className = 'h-date';
       time.dateTime = h.createdAt;
       time.textContent = dateText;
+      meta.appendChild(time);
+      if (tr) {
+        const round = document.createElement('span');
+        round.className = 'h-round';
+        round.textContent = `· ${tr}회`;
+        meta.appendChild(round);
+      }
+      if (manual) { // 산 번호 표시는 테두리·티켓 버튼으로 구분, 직접 등록만 태그 표시
+        const tag = document.createElement('span');
+        tag.className = 'tag-mini bought';
+        tag.textContent = '직접 등록';
+        meta.appendChild(tag);
+      }
+
       const actions = document.createElement('div');
       actions.className = 'h-actions';
+      if (!manual) {
+        const buyBtn = iconButton(ICON_BUY, bought ? `번호 ${nums} 산 번호 표시 해제` : `번호 ${nums} 산 번호로 표시`, 'buy');
+        buyBtn.setAttribute('aria-pressed', String(bought));
+        buyBtn.dataset.action = 'buy';
+        buyBtn.dataset.id = h.id;
+        actions.appendChild(buyBtn);
+      }
       const copyBtn = iconButton(ICON_COPY, `번호 ${nums} 복사`);
       copyBtn.dataset.action = 'copy';
       copyBtn.dataset.id = h.id;
@@ -1163,7 +1319,7 @@
       delBtn.dataset.action = 'delete';
       delBtn.dataset.id = h.id;
       actions.append(copyBtn, delBtn);
-      top.append(time, actions);
+      top.append(meta, actions);
 
       const body = document.createElement('div');
       body.className = 'h-body';
@@ -1171,7 +1327,7 @@
       balls.className = 'h-balls';
       h.numbers.forEach((n) => {
         const b = createBall(n, { size: 'sm' });
-        if (selectedDraw) {
+        if (compareThis) {
           if (selectedDraw.numbers.includes(n)) b.classList.add('hit');
           else if (n === selectedDraw.bonus) b.classList.add('hit-bonus');
           else b.classList.add('dim');
@@ -1180,8 +1336,17 @@
       });
       const sr = document.createElement('span');
       sr.className = 'sr-only';
-      sr.textContent = `번호 ${nums}` + (result ? `, ${selectedDraw.round}회 기준 ${result.matched}개 일치${result.bonusHit ? '와 보너스 일치' : ''}, ${rankText(result)}` : '');
+      sr.textContent = `${tr ? `${tr}회 ` : ''}${bought ? (manual ? '직접 등록한 산 번호 ' : '산 번호 ') : ''}${nums}` +
+        (result ? `, ${selectedDraw.round}회 기준 ${result.matched}개 일치${result.bonusHit ? '와 보너스 일치' : ''}, ${rankText(result)}` : '') +
+        (waiting ? ', 추첨 대기' : '');
       body.append(balls, sr);
+      if (waiting) {
+        const wait = document.createElement('span');
+        wait.className = 'badge';
+        wait.setAttribute('aria-hidden', 'true');
+        wait.textContent = '추첨 대기';
+        body.appendChild(wait);
+      }
 
       if (result) {
         const badge = document.createElement('span');
@@ -1198,6 +1363,7 @@
     });
     els.history.appendChild(frag);
     renderCompareSummary();
+    renderLatestSummary();
   }
 
   async function onHistoryClick(e) {
@@ -1208,9 +1374,17 @@
 
     if (btn.dataset.action === 'copy') {
       copyWithToast(formatNums(item.numbers), '번호를');
+    } else if (btn.dataset.action === 'buy') {
+      item.purchased = !item.purchased;
+      saveHistory();
+      renderHistory();
+      const tr = targetRound(item);
+      toast(item.purchased ? `산 번호로 표시했어요${tr ? ` (${tr}회)` : ''}` : '산 번호 표시를 해제했어요');
+      const again = els.history.querySelector(`button[data-action="buy"][data-id="${item.id}"]`);
+      (again || els.views.mine.querySelector('.view-title')).focus();
     } else if (btn.dataset.action === 'delete') {
-      const idx = history.indexOf(item);
-      history.splice(idx, 1);
+      const idx = visibleHistory().indexOf(item);
+      history.splice(history.indexOf(item), 1);
       saveHistory();
       renderHistory();
       toast('기록 1개를 삭제했어요');
@@ -1223,12 +1397,102 @@
 
   function clearHistory() {
     if (!history.length) return;
-    if (!window.confirm('생성 기록을 모두 삭제할까요?')) return;
+    if (!window.confirm('내 기록을 모두 삭제할까요?\n산 번호 표시와 직접 등록한 번호도 함께 삭제됩니다.')) return;
     history = [];
     saveHistory();
     renderHistory();
-    toast('생성 기록을 모두 삭제했어요');
+    toast('내 기록을 모두 삭제했어요');
     els.views.mine.querySelector('.view-title').focus();
+  }
+
+  /* ---------- 산 번호 직접 등록 ---------- */
+  const manualPicked = new Set();
+  const manualButtons = [];
+
+  function buildManualBoard() {
+    const frag = document.createDocumentFragment();
+    for (let n = 1; n <= MAX_NUM; n++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'num';
+      b.textContent = String(n);
+      b.dataset.n = String(n);
+      b.setAttribute('aria-label', `${n}번`);
+      b.setAttribute('aria-pressed', 'false');
+      manualButtons[n] = b;
+      frag.appendChild(b);
+    }
+    els.manualBoard.appendChild(frag);
+    els.manualBoard.addEventListener('click', (e) => {
+      const b = e.target.closest('.num');
+      if (!b) return;
+      const n = Number(b.dataset.n);
+      if (manualPicked.has(n)) manualPicked.delete(n);
+      else if (manualPicked.size >= PICK) { els.manualMsg.textContent = '6개까지만 고를 수 있어요.'; return; }
+      else manualPicked.add(n);
+      els.manualMsg.textContent = '';
+      updateManualState();
+    });
+  }
+
+  function manualRoundValue() {
+    const r = parseInt(els.manualRound.value, 10);
+    const max = parseInt(els.manualRound.max, 10);
+    if (!Number.isInteger(r) || r < 1 || (Number.isInteger(max) && r > max)) return null;
+    return r;
+  }
+
+  function updateManualState() {
+    for (let n = 1; n <= MAX_NUM; n++) manualButtons[n].setAttribute('aria-pressed', String(manualPicked.has(n)));
+    els.manualCount.textContent = `${manualPicked.size}/${PICK} 선택`;
+    const r = manualRoundValue();
+    if (r === null) {
+      els.manualRoundDate.textContent = els.manualRound.value ? '회차를 확인해 주세요' : '';
+    } else if (byRound.has(r)) {
+      els.manualRoundDate.textContent = `${byRound.get(r).date} 추첨`;
+    } else if (winning.length) {
+      const c = salesCutoff(r);
+      els.manualRoundDate.textContent = `${mmdd(c)}(${WEEKDAYS[c.getDay()]}) 추첨 예정`;
+    } else {
+      els.manualRoundDate.textContent = '';
+    }
+    els.manualSave.disabled = !(manualPicked.size === PICK && r !== null);
+  }
+
+  function openManual() {
+    manualPicked.clear();
+    els.manualMsg.textContent = '';
+    const current = winning.length ? roundForTime(new Date()) : null;
+    if (current) {
+      els.manualRound.max = String(current);
+      els.manualRound.value = String(current);
+    } else {
+      els.manualRound.removeAttribute('max');
+      els.manualRound.value = '';
+    }
+    updateManualState();
+    if (typeof els.manualDialog.showModal === 'function') els.manualDialog.showModal();
+    else els.manualDialog.setAttribute('open', '');
+  }
+
+  function closeManual() {
+    if (!els.manualDialog.open) return;
+    if (typeof els.manualDialog.close === 'function') els.manualDialog.close();
+    else els.manualDialog.removeAttribute('open');
+  }
+
+  function saveManual() {
+    const r = manualRoundValue();
+    if (manualPicked.size !== PICK || r === null) return;
+    const numbers = [...manualPicked].sort((a, b) => a - b);
+    const key = numbers.join(',');
+    const dup = history.some((h) => isBought(h) && targetRound(h) === r && h.numbers.join(',') === key);
+    if (dup) { els.manualMsg.textContent = `${r}회에 이미 등록된 번호예요.`; return; }
+    history = trimHistory([{ id: makeId(), createdAt: new Date().toISOString(), numbers, purchased: true, source: 'manual', round: r }].concat(history));
+    saveHistory();
+    closeManual();
+    renderHistory();
+    toast(`${r}회 산 번호를 등록했어요`);
   }
 
   /* ---------- 당첨번호 비교 ---------- */
@@ -1300,11 +1564,11 @@
     chev.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     els.latestBalls.append(plus, createBall(d.bonus, { size: 'sm' }), chev);
 
-    els.latestCard.setAttribute('aria-label',
+    els.latestCard.dataset.base =
       `최근 당첨번호 ${d.round}회, ${d.date} 추첨: ${formatNums(d.numbers)}, 보너스 ${d.bonus}. ` +
-      (stale ? '당첨번호 업데이트가 지연되고 있습니다. ' : `다음 추첨은 ${d.round + 1}회 ${nextText}. `) +
-      '눌러서 내 번호와 비교');
+      (stale ? '당첨번호 업데이트가 지연되고 있습니다.' : `다음 추첨은 ${d.round + 1}회 ${nextText}.`);
     els.latestCard.hidden = false;
+    renderLatestSummary();
   }
 
   function setRound(r) {
@@ -1337,12 +1601,64 @@
 
   function renderCompareSummary() {
     if (!selectedDraw) { els.compareSummary.textContent = ''; return; }
-    if (!history.length) { els.compareSummary.textContent = '비교할 생성 기록이 없습니다.'; return; }
+    const boughtView = historyFilterValue() === 'bought';
+    const list = boughtView
+      ? history.filter((h) => isBought(h) && targetRound(h) === selectedDraw.round)
+      : history;
+    if (!list.length) {
+      els.compareSummary.textContent = boughtView ? `${selectedDraw.round}회에 산 번호가 없습니다.` : '비교할 기록이 없습니다.';
+      return;
+    }
     const counts = [0, 0, 0, 0, 0, 0];
-    history.forEach((h) => { counts[getRank(h.numbers, selectedDraw).rank]++; });
+    list.forEach((h) => { counts[getRank(h.numbers, selectedDraw).rank]++; });
     const wins = [1, 2, 3, 4, 5].filter((r) => counts[r]).map((r) => `${r}등 ${counts[r]}개`);
-    els.compareSummary.textContent = `${selectedDraw.round}회 기준 기록 ${history.length}개: ` +
+    els.compareSummary.textContent = (boughtView
+      ? `${selectedDraw.round}회에 산 번호 ${list.length}게임: `
+      : `${selectedDraw.round}회 기준 기록 ${list.length}개: `) +
       (wins.length ? `${wins.join(', ')}, 낙첨 ${counts[0]}개` : '모두 낙첨');
+  }
+
+  // 최근 당첨번호 카드 아래: 최근 회차에 산 번호의 결과 / 다음 회차 대기
+  function renderLatestSummary() {
+    if (!winning.length || els.latestCard.hidden) { els.latestSummary.hidden = true; return; }
+    const latest = winning[0];
+    const bought = history.filter(isBought);
+    const mine = bought.filter((h) => targetRound(h) === latest.round);
+    const pending = bought.filter((h) => targetRound(h) > latest.round);
+    const el = els.latestSummary;
+    el.replaceChildren();
+    const strong = (t, cls) => { const b = document.createElement('strong'); b.textContent = t; if (cls) b.className = cls; return b; };
+    let speech = '';
+
+    if (mine.length) {
+      const counts = [0, 0, 0, 0, 0, 0];
+      mine.forEach((h) => { counts[getRank(h.numbers, latest).rank]++; });
+      const wins = [1, 2, 3, 4, 5].filter((r) => counts[r]).map((r) => `${r}등 ${counts[r]}개`);
+      el.append(strong(`${latest.round}회 내 번호 ${mine.length}게임`), document.createTextNode(' · '));
+      if (wins.length) {
+        el.append(strong(wins.join(', '), 'win'));
+        if (counts[0]) el.append(document.createTextNode(`, 낙첨 ${counts[0]}개`));
+      } else {
+        el.append(document.createTextNode('모두 낙첨'));
+      }
+      speech = `${latest.round}회 내 번호 ${mine.length}게임: ${wins.length ? wins.join(', ') + (counts[0] ? `, 낙첨 ${counts[0]}개` : '') : '모두 낙첨'}.`;
+      if (pending.length) {
+        el.append(document.createTextNode(` · 다음 회차 ${pending.length}게임 대기`));
+        speech += ` 다음 회차 ${pending.length}게임 추첨 대기.`;
+      }
+    } else if (pending.length) {
+      const next = Math.min(...pending.map(targetRound));
+      el.append(strong(`${next}회 내 번호 ${pending.length}게임`), document.createTextNode(' · 추첨 대기'));
+      speech = `${next}회 내 번호 ${pending.length}게임 추첨 대기.`;
+    } else if (!bought.length) {
+      el.textContent = '산 번호를 표시하면 여기에서 당첨 결과를 볼 수 있어요';
+      speech = '';
+    } else {
+      el.textContent = `${latest.round}회에 산 번호 없음`;
+      speech = `${latest.round}회에 산 번호 없음.`;
+    }
+    el.hidden = false;
+    els.latestCard.setAttribute('aria-label', `${els.latestCard.dataset.base || ''}${speech ? ' ' + speech : ''} 눌러서 내 번호 확인`);
   }
 
   /* ---------- 재미 통계 ---------- */
@@ -1507,6 +1823,7 @@
   /* ---------- 초기화 ---------- */
   function init() {
     buildBoard();
+    buildManualBoard();
     renderFilterSummary();
     renderEmptyResults();
     loadHistory();
@@ -1544,7 +1861,23 @@
 
     els.roundPrev.addEventListener('click', () => selectedDraw && setRound(selectedDraw.round - 1));
     els.roundNext.addEventListener('click', () => selectedDraw && setRound(selectedDraw.round + 1));
-    els.latestCard.addEventListener('click', () => { if (winning.length) setRound(winning[0].round); });
+    els.latestCard.addEventListener('click', () => {
+      if (!winning.length) return;
+      const latest = winning[0].round;
+      const hasMine = history.some((h) => isBought(h) && targetRound(h) === latest);
+      const input = els.historyFilter.querySelector(`input[value="${hasMine ? 'bought' : 'all'}"]`);
+      if (input) input.checked = true;
+      setRound(latest);
+    });
+    els.historyFilter.addEventListener('change', renderHistory);
+    els.manualOpen.addEventListener('click', openManual);
+    els.manualCancel.addEventListener('click', closeManual);
+    els.manualSave.addEventListener('click', saveManual);
+    els.manualReset.addEventListener('click', () => { manualPicked.clear(); els.manualMsg.textContent = ''; updateManualState(); });
+    els.manualRound.addEventListener('input', updateManualState);
+    els.manualRound.addEventListener('keydown', (e) => { if (e.key === 'Enter') els.manualRound.blur(); });
+    els.manualDialog.addEventListener('click', (e) => { if (isBackdropClick(e, els.manualDialog)) closeManual(); });
+    els.manualDialog.addEventListener('close', () => { els.manualOpen.focus(); });
     els.roundLatest.addEventListener('click', () => winning.length && setRound(winning[0].round));
     els.roundInput.addEventListener('change', () => {
       const r = parseInt(els.roundInput.value, 10);
